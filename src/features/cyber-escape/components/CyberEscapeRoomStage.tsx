@@ -8,6 +8,7 @@ import M3Card from "@/components/m3/M3Card";
 
 import { ESCAPE_CONFIG, type PuzzleId } from "../config/escapeConfig";
 import { formatElapsed, useEscapeGame } from "../hooks/useEscapeGame";
+import PuzzleTerminalHUD from "./hud/PuzzleTerminalHUD";
 
 const MuseumCipherRoom3D = dynamic(
   () => import("./three/MuseumCipherRoom3D"),
@@ -28,16 +29,47 @@ export default function CyberEscapeRoomStage() {
     phase,
     activePuzzleId,
     solvedIds,
+    attempts,
+    hintsRevealed,
     feedback,
     elapsedSeconds,
     startMission,
     selectPuzzle,
+    revealHint,
+    submitAnswer,
+    resetMission,
   } = useEscapeGame();
   const [cameraMode, setCameraMode] = useState<CameraMode>("overview");
 
+  const activePuzzleIndex = Math.max(
+    0,
+    ESCAPE_CONFIG.puzzles.findIndex(
+      (puzzle) => puzzle.id === activePuzzleId,
+    ),
+  );
+  const activePuzzle =
+    ESCAPE_CONFIG.puzzles.find((puzzle) => puzzle.id === activePuzzleId) ??
+    ESCAPE_CONFIG.puzzles[0];
+  const showConsole = phase !== "intro" || cameraMode === "focus";
+
   const handleSelectPuzzle = (id: PuzzleId) => {
+    if (phase === "intro") {
+      startMission();
+    }
     selectPuzzle(id);
     setCameraMode("focus");
+  };
+
+  const handleBeginFocus = () => {
+    if (phase === "intro") {
+      startMission();
+    }
+    setCameraMode("focus");
+  };
+
+  const handleReset = () => {
+    resetMission();
+    setCameraMode("overview");
   };
 
   const statusLabel =
@@ -88,14 +120,25 @@ export default function CyberEscapeRoomStage() {
             </div>
           </div>
 
-          <M3Button
-            href="/"
-            variant="outlined"
-            size="md"
-            className="shrink-0"
-          >
-            &larr; Museum Hub
-          </M3Button>
+          <div className="flex shrink-0 items-center gap-2">
+            {solvedIds.length > 0 || phase !== "intro" ? (
+              <M3Button
+                variant="text"
+                size="md"
+                onClick={handleReset}
+              >
+                Reset
+              </M3Button>
+            ) : null}
+            <M3Button
+              href="/"
+              variant="outlined"
+              size="md"
+              className="shrink-0"
+            >
+              &larr; Museum Hub
+            </M3Button>
+          </div>
         </div>
       </section>
 
@@ -133,38 +176,83 @@ export default function CyberEscapeRoomStage() {
             </div>
           </div>
 
-          <MuseumCipherRoom3D
-            activePuzzleId={activePuzzleId}
-            solvedIds={solvedIds}
-            cameraMode={cameraMode}
-            phase={phase}
-            feedbackStatus={feedback.status}
-            onSelectPuzzle={handleSelectPuzzle}
-          />
+          <div
+            className={`relative ${
+              showConsole
+                ? "h-[300px] sm:h-[380px] lg:h-[440px]"
+                : "h-[340px] sm:h-[440px] lg:h-[560px]"
+            }`}
+          >
+            <MuseumCipherRoom3D
+              activePuzzleId={activePuzzleId}
+              solvedIds={solvedIds}
+              cameraMode={cameraMode}
+              phase={phase}
+              feedbackStatus={feedback.status}
+              onSelectPuzzle={handleSelectPuzzle}
+            />
 
-          <div className="absolute inset-x-0 bottom-0 z-10 flex items-center justify-between gap-3 border-t border-white/10 bg-[#05080f]/80 px-4 py-2 backdrop-blur">
-            <span className="min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.18em] text-white/45">
-              Drag to look &middot; Click a 3D exhibit to inspect
-            </span>
-            <div className="flex shrink-0 items-center gap-3">
-              {ESCAPE_CONFIG.puzzles.map((puzzle) => (
-                <span
-                  key={puzzle.id}
-                  className="flex items-center gap-1.5 font-mono text-[10px] tracking-[0.15em] text-white/40"
-                >
+            <div className="absolute inset-x-0 bottom-0 z-10 flex items-center justify-between gap-3 border-t border-white/10 bg-[#05080f]/80 px-4 py-2 backdrop-blur">
+              <span className="min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.18em] text-white/45">
+                Drag to look &middot; Click a 3D exhibit to inspect
+              </span>
+              <div className="flex shrink-0 items-center gap-3">
+                {ESCAPE_CONFIG.puzzles.map((puzzle) => (
                   <span
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{ backgroundColor: puzzle.eraColor }}
-                  />
-                  {puzzle.year}
-                </span>
-              ))}
+                    key={puzzle.id}
+                    className="flex items-center gap-1.5 font-mono text-[10px] tracking-[0.15em] text-white/40"
+                  >
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: puzzle.eraColor }}
+                    />
+                    {puzzle.year}
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
+
+          {showConsole ? (
+            <PuzzleTerminalHUD
+              key={activePuzzle.id}
+              puzzle={activePuzzle}
+              puzzleNumber={activePuzzleIndex + 1}
+              totalPuzzles={ESCAPE_CONFIG.puzzles.length}
+              isSolved={solvedIds.includes(activePuzzle.id)}
+              attempts={attempts[activePuzzle.id] ?? 0}
+              hintRevealed={Boolean(hintsRevealed[activePuzzle.id])}
+              feedback={feedback}
+              onSubmit={submitAnswer}
+              onRevealHint={revealHint}
+            />
+          ) : null}
         </section>
 
         {/* Mission Briefing & Era Station Selector */}
         <aside className="flex flex-col gap-4">
+          {phase === "victory" ? (
+            <M3Card
+              variant="filled"
+              className="border border-[var(--era-2046)]/40 p-4 sm:p-5"
+            >
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.3em] text-[var(--era-2046)]">
+                Archive Restored
+              </span>
+              <p className="mt-2 text-[13px] leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+                {ESCAPE_CONFIG.victoryTitle}
+              </p>
+              <M3Button
+                variant="filled"
+                size="md"
+                className="mt-3 w-full min-h-[48px]"
+                onClick={handleReset}
+              >
+                Replay Challenge
+              </M3Button>
+            </M3Card>
+          ) : null}
+
           <M3Card variant="filled" className="p-4 sm:p-5">
             <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.3em] text-[var(--era-2006)]">
               Mission Briefing
@@ -180,7 +268,7 @@ export default function CyberEscapeRoomStage() {
                 variant="filled"
                 size="md"
                 className="mt-3 w-full min-h-[48px]"
-                onClick={startMission}
+                onClick={handleBeginFocus}
               >
                 Begin / Resume Focus
               </M3Button>

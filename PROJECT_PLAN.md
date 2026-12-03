@@ -113,7 +113,7 @@ src/
 - [x] **Step 4 — Centralized Config & Game State Hook:** `src/features/cyber-escape/config/escapeConfig.ts` (2006–2046 museum story, 3 puzzle specs, zero plain-text answers) + `src/features/cyber-escape/hooks/useEscapeGame.ts` (state machine, timer, `localStorage`, 2-fail hint unlock).
 - [x] **Step 5 — Server-Side SHA-256 Verification API:** `src/app/api/escape/check/route.ts` (`POST /api/escape/check`, precomputed digests, `trim().toLowerCase()`, `timingSafeEqual`, input validation).
 - [x] **Step 6 — Three.js 3D Museum Room (`MuseumCipherRoom3D`):** `roomSceneBuilder.ts`, `MuseumCipherRoom3D.tsx`, and `CyberEscapeRoomStage.tsx` (`ssr: false`) mounted on `/cyber-escape-challenge` with 3 clickable Era Pedestals (2006/2026/2046), 2046 Vault Portal, raycasting + camera fly-to, WebGL fallback, and GPU `.dispose()`.
-- [ ] **Step 7 — Terminal HUD & Puzzle 1 (2006 Base64):** `RoomTopBar`, `PuzzleTerminalHUD`, and `Base64Scratchpad` wired to API & 3D room.
+- [x] **Step 7 — Terminal HUD & Puzzle 1 (2006 Base64):** `Base64Scratchpad.tsx`, `PuzzleTerminalHUD.tsx`, and docked console integration in `CyberEscapeRoomStage.tsx` wired to `POST /api/escape/check` & 3D Room.
 - [ ] **Step 8 — Puzzle 2 (2026 Caesar Cipher):** Exact verified Caesar cipher + interactive `CaesarShiftWheel` wired to API & 3D room.
 - [ ] **Step 9 — Puzzle 3 (2046 SHA-256 Hash Audit):** Simulated weak-hash breach log + interactive `Sha256HashLab` wired to API & 3D room.
 - [ ] **Step 10 — Victory Screen & Polish:** `VictoryOverlay` (`FLAG{[APP_NAME]_secured}`), 2046 vault unlock celebration, soundless/smooth animations, replay, and Museum entry card on `/`.
