@@ -1,19 +1,44 @@
 @import "tailwindcss";
 
 :root {
-  --museum-bg: #070b14;
-  --museum-surface: #0d1424;
-  --museum-surface-2: #131c31;
-  --museum-border: rgba(56, 189, 248, 0.18);
-  --museum-text: #e2e8f0;
-  --museum-muted: #94a3b8;
-  --era-2006: #38bdf8;
-  --era-2026: #a855f7;
-  --era-2046: #10b981;
-  --danger: #f43f5e;
+  /* Material Design 3 — Dark Theme system tokens */
+  --md-sys-color-background: #0e141a;
+  --md-sys-color-surface: #10161d;
+  --md-sys-color-surface-container-low: #161d26;
+  --md-sys-color-surface-container: #1b232e;
+  --md-sys-color-surface-container-high: #232c39;
+  --md-sys-color-surface-container-highest: #2c3747;
+  --md-sys-color-primary: #7cd4ff;
+  --md-sys-color-on-primary: #00344a;
+  --md-sys-color-primary-container: #004c6a;
+  --md-sys-color-on-primary-container: #c4e7ff;
+  --md-sys-color-secondary: #d0bcff;
+  --md-sys-color-secondary-container: #4a3971;
+  --md-sys-color-on-secondary-container: #ebddff;
+  --md-sys-color-tertiary: #6ee7b7;
+  --md-sys-color-tertiary-container: #064e3b;
+  --md-sys-color-on-tertiary-container: #a7f3d0;
+  --md-sys-color-on-surface: #e3e8ef;
+  --md-sys-color-on-surface-variant: #b7c2d0;
+  --md-sys-color-outline: #7c899b;
+  --md-sys-color-outline-variant: #384454;
+  --md-sys-color-error: #ffb4ab;
 
-  --background: var(--museum-bg);
-  --foreground: var(--museum-text);
+  --era-2006: #7cd4ff;
+  --era-2026: #d0bcff;
+  --era-2046: #6ee7b7;
+  --danger: #ffb4ab;
+
+  /* Legacy aliases mapped onto the M3 palette */
+  --museum-bg: var(--md-sys-color-background);
+  --museum-surface: var(--md-sys-color-surface);
+  --museum-surface-2: var(--md-sys-color-surface-container);
+  --museum-border: var(--md-sys-color-outline-variant);
+  --museum-text: var(--md-sys-color-on-surface);
+  --museum-muted: var(--md-sys-color-on-surface-variant);
+
+  --background: var(--md-sys-color-background);
+  --foreground: var(--md-sys-color-on-surface);
 }
 
 @theme inline {
@@ -23,16 +48,21 @@
   --font-mono: var(--font-geist-mono);
 }
 
+html,
 body {
-  background-color: var(--museum-bg);
-  color: var(--museum-text);
+  overflow-x: hidden;
+}
+
+body {
+  background-color: var(--md-sys-color-background);
+  color: var(--md-sys-color-on-surface);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
 .museum-grid-bg {
-  background-color: var(--museum-bg);
+  background-color: var(--md-sys-color-background);
   background-image:
-    linear-gradient(rgba(56, 189, 248, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(56, 189, 248, 0.06) 1px, transparent 1px);
+    linear-gradient(rgba(124, 212, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(124, 212, 255, 0.06) 1px, transparent 1px);
   background-size: 40px 40px;
 }

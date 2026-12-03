@@ -12,28 +12,29 @@ export default function MuseumHeader() {
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-50 border-b border-[var(--museum-border)] bg-[var(--museum-bg)]/80 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-[var(--era-2006)]">
+    <header className="sticky top-0 z-50 border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)]/90 backdrop-blur">
+      <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:justify-between md:gap-4">
+        <div className="flex min-w-0 flex-col">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-[var(--md-sys-color-primary)] sm:text-[11px]">
             Humanity Evolution 2006&ndash;2046
           </span>
-          <span className="font-mono text-sm font-bold text-[var(--museum-text)]">
+          <span className="truncate font-mono text-sm font-bold text-[var(--md-sys-color-on-surface)] sm:text-base">
             WING 04 // CRYPTO VAULT
           </span>
         </div>
 
-        <nav className="flex items-center gap-2">
+        <nav className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {navLinks.map((link) => {
             const isActive = pathname === link.href;
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
+                aria-current={isActive ? "page" : undefined}
+                className={`inline-flex min-h-[40px] items-center rounded-full px-4 text-xs font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)] sm:text-sm ${
                   isActive
-                    ? "border-[var(--era-2006)] bg-[var(--museum-surface-2)] text-[var(--era-2006)]"
-                    : "border-transparent text-[var(--museum-muted)] hover:border-[var(--museum-border)] hover:text-[var(--museum-text)]"
+                    ? "bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"
+                    : "text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]"
                 }`}
               >
                 {link.label}
