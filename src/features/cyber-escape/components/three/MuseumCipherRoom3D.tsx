@@ -139,8 +139,8 @@ export default function MuseumCipherRoom3D(props: MuseumCipherRoom3DProps) {
       const ease = reducedMotion ? 1 : 1 - Math.pow(0.0015, delta);
       if (cameraMode === "focus") {
         dragOffset.lerp(zeroDrag, ease);
-        desiredPosition.set(station.x * 0.9 + pointer.x * 0.16, 2.25 + pointer.y * 0.1, station.z + 2.9);
-        desiredLook.set(station.x, 1.55, station.z);
+        desiredPosition.set(station.x * 0.88 + pointer.x * 0.14, 2.75 + pointer.y * 0.08, station.z + 2.85);
+        desiredLook.set(station.x, 1.35, station.z);
       } else {
         desiredPosition.set(pointer.x * 0.65 + dragOffset.x, 3.85 + pointer.y * 0.3 + dragOffset.y, 8.6);
         desiredLook.set(0, 1.65, -1.3);
@@ -206,7 +206,7 @@ export default function MuseumCipherRoom3D(props: MuseumCipherRoom3DProps) {
   }, []);
 
   return (
-    <div ref={containerRef} className="relative h-[340px] sm:h-[440px] lg:h-[560px] w-full overflow-hidden bg-[#05080f]">
+    <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-[#05080f]">
       {failed ? (
         <div className="flex h-full w-full items-center justify-center px-6 text-center">
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-white/50">

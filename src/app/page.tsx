@@ -136,7 +136,7 @@ export default function Home() {
                 <M3Button
                   href="/cyber-escape-challenge"
                   size="lg"
-                  className="w-full min-h-[48px] sm:w-auto"
+                  className="w-full min-h-[48px] text-sm sm:text-base whitespace-nowrap px-5 sm:w-auto"
                 >
                   Enter Cyber Escape Challenge
                   <span aria-hidden="true">&rarr;</span>
