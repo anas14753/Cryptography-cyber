@@ -3,6 +3,12 @@ node_modules/
 .pnp
 .pnp.*
 
+# Vercel
+.vercel
+
+# Next.js generated
+next-env.d.ts
+
 # Environment variables
 .env
 .env*
