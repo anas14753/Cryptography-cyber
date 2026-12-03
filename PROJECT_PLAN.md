@@ -111,7 +111,7 @@ src/
 - [x] **Step 2 — Next.js + Three.js Scaffold:** Next.js 16.5.0 (App Router, TS, Tailwind 4.3.3), `three@^0.187.0` & `@types/three@^0.187.0`, verified `npm run lint`, `npm run build`, and local `npm run dev` (`HTTP 200`).
 - [x] **Step 3 — Design System & Museum Room Layout:** Dark gallery theme tokens (`globals.css`), `MuseumHeader`/`MuseumFooter`, Museum Hub preview (`/`), `/cyber-escape-challenge` visual shell, `.env.example`, lint & build verified.
 - [x] **Step 4 — Centralized Config & Game State Hook:** `src/features/cyber-escape/config/escapeConfig.ts` (2006–2046 museum story, 3 puzzle specs, zero plain-text answers) + `src/features/cyber-escape/hooks/useEscapeGame.ts` (state machine, timer, `localStorage`, 2-fail hint unlock).
-- [ ] **Step 5 — Server-Side SHA-256 Verification API:** `POST /api/escape/check` + unit/curl verification (valid, invalid, whitespace, case-insensitivity, bad payloads).
+- [x] **Step 5 — Server-Side SHA-256 Verification API:** `src/app/api/escape/check/route.ts` (`POST /api/escape/check`, precomputed digests, `trim().toLowerCase()`, `timingSafeEqual`, input validation).
 - [ ] **Step 6 — Three.js 3D Museum Room (`MuseumCipherRoom3D`):** Gallery room, 3 era pedestals (2006, 2026, 2046), central 2046 vault portal, raycast click + smooth camera fly-to, WebGL fallback, `.dispose()`.
 - [ ] **Step 7 — Terminal HUD & Puzzle 1 (2006 Base64):** `RoomTopBar`, `PuzzleTerminalHUD`, and `Base64Scratchpad` wired to API & 3D room.
 - [ ] **Step 8 — Puzzle 2 (2026 Caesar Cipher):** Exact verified Caesar cipher + interactive `CaesarShiftWheel` wired to API & 3D room.
