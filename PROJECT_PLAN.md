@@ -108,7 +108,7 @@ src/
 - [x] **Step 7 — Terminal HUD & Puzzle 1 (2006 Base64):** `Base64Scratchpad`, `PuzzleTerminalHUD`, split-screen Mobile/iPad/PC layout (`4cf6f3a`, `875c1a3`).
 - [ ] **Step 8 — Puzzle 2 (2026 Caesar Cipher):** `CaesarShiftWheel.tsx` + wire into `PuzzleTerminalHUD.tsx`.
 - [ ] **Step 9 — Puzzle 3 (2046 SHA-256 Hash Audit):** `Sha256HashLab.tsx` + wire into `PuzzleTerminalHUD.tsx`.
-- [ ] **Step 10 — Spacious Walkable 3D Room + Pluggable Character + 3D Plaques:** Expand room (`30×28`), add `characterRig.ts` (articulated placeholder explorer + `createCharacter` adapter hook for Main Project), WASD/Arrow + Mobile D-pad + proximity interact (`E` / tap), `Follow` camera, 3D era plaques, and individual Vault ring locking.
+- [x] **Step 10 — Spacious Walkable 3D Room + Pluggable Character + 3D Plaques:** Expanded `30×28` gallery, `characterRig.ts` (`createDefaultExplorerRig` + `createCharacter` adapter hook for Main Project), `WASD`/Arrows + Mobile D-pad + tap-floor walk, proximity prompt (`E`), `Follow`/`Overview`/`Focus` cameras, 3D era plaques, and individual Vault ring lock-in.
 - [ ] **Step 11 — Victory Screen (`VictoryOverlay.tsx`):** `FLAG{[APP_NAME]_secured}`, completion time, 3-Era recap, Replay, and `onExitRoom` / `backHref` hook.
 - [ ] **Step 12 — Final Security, Bundle Scan & Multi-Viewport E2E Audit:** Verify zero leaked answers in `.next`, test `Puzzle 1 → 2 → 3 → Victory` across Mobile (`390px`), iPad (`768px`), and PC (`1280px`).
 - [ ] **Step 13 — Link Into Main Museum Project (2006–2046):** Plug Main Project's character into `createCharacter`, mount `"Cyber Escape Challenge"` inside Main App nav & museum map, align story/theme, verify Vercel deploy, README & 2-min demo script for **Adem Hmila**.

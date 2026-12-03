@@ -1,30 +1,46 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import M3Button from "@/components/m3/M3Button";
 import M3Card from "@/components/m3/M3Card";
 
-import { ESCAPE_CONFIG, type PuzzleId } from "../config/escapeConfig";
+import {
+  DEFAULT_APP_NAME,
+  ESCAPE_CONFIG,
+  type PuzzleId,
+} from "../config/escapeConfig";
 import { formatElapsed, useEscapeGame } from "../hooks/useEscapeGame";
 import PuzzleTerminalHUD from "./hud/PuzzleTerminalHUD";
+import type { CharacterFactory } from "./three/characterRig";
+import type { CameraMode, MobileMoveVector } from "./three/MuseumCipherRoom3D";
 
 const MuseumCipherRoom3D = dynamic(
   () => import("./three/MuseumCipherRoom3D"),
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-[260px] w-full items-center justify-center bg-[#05080f] font-mono text-xs uppercase tracking-[0.25em] text-white/50 sm:h-[360px] lg:h-[520px]">
+      <div className="flex h-[290px] w-full items-center justify-center bg-[#05080f] font-mono text-xs uppercase tracking-[0.25em] text-white/50 sm:h-[380px] lg:h-[520px]">
         Initializing 3D Vault Room...
       </div>
     ),
   },
 );
 
-type CameraMode = "overview" | "focus";
+export interface CyberEscapeRoomStageProps {
+  appName?: string;
+  backHref?: string;
+  createCharacter?: CharacterFactory;
+  onExitRoom?: () => void;
+}
 
-export default function CyberEscapeRoomStage() {
+export default function CyberEscapeRoomStage({
+  appName = DEFAULT_APP_NAME,
+  backHref = "/",
+  createCharacter,
+  onExitRoom,
+}: CyberEscapeRoomStageProps = {}) {
   const {
     phase,
     activePuzzleId,
@@ -39,8 +55,11 @@ export default function CyberEscapeRoomStage() {
     submitAnswer,
     resetMission,
   } = useEscapeGame();
-  const [cameraMode, setCameraMode] = useState<CameraMode>("overview");
+
+  const [cameraMode, setCameraMode] = useState<CameraMode>("follow");
   const [showBriefing, setShowBriefing] = useState(false);
+  const [nearbyPuzzleId, setNearbyPuzzleId] = useState<PuzzleId | null>(null);
+  const mobileMoveRef = useRef<MobileMoveVector>({ x: 0, z: 0 });
 
   const activePuzzleIndex = Math.max(
     0,
@@ -51,27 +70,37 @@ export default function CyberEscapeRoomStage() {
   const activePuzzle =
     ESCAPE_CONFIG.puzzles.find((puzzle) => puzzle.id === activePuzzleId) ??
     ESCAPE_CONFIG.puzzles[0];
+  const nearbyPuzzle = nearbyPuzzleId
+    ? ESCAPE_CONFIG.puzzles.find((puzzle) => puzzle.id === nearbyPuzzleId) ?? null
+    : null;
   const showConsole = phase !== "intro" || cameraMode === "focus";
 
-  const handleSelectPuzzle = (id: PuzzleId) => {
-    if (phase === "intro") {
-      startMission();
-    }
-    selectPuzzle(id);
-    setCameraMode("focus");
-  };
+  const handleSelectPuzzle = useCallback(
+    (id: PuzzleId) => {
+      if (phase === "intro") {
+        startMission();
+      }
+      selectPuzzle(id);
+      setCameraMode("focus");
+    },
+    [phase, selectPuzzle, startMission],
+  );
 
   const handleBeginFocus = () => {
     if (phase === "intro") {
       startMission();
     }
-    setCameraMode("focus");
+    setCameraMode("follow");
   };
 
   const handleReset = () => {
     resetMission();
-    setCameraMode("overview");
+    setCameraMode("follow");
     setShowBriefing(false);
+  };
+
+  const setMoveDir = (x: number, z: number) => {
+    mobileMoveRef.current = { x, z };
   };
 
   const statusLabel =
@@ -92,7 +121,10 @@ export default function CyberEscapeRoomStage() {
   return (
     <div className="flex flex-col gap-4 md:gap-6">
       {/* Mission status strip */}
-      <section className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)]/90 px-3 py-2 backdrop-blur sm:px-4 sm:py-2.5">
+      <section
+        aria-label={`${appName} escape mission status`}
+        className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)]/90 px-3 py-2 backdrop-blur sm:px-4 sm:py-2.5"
+      >
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
             <div className="flex items-center gap-2">
@@ -134,7 +166,8 @@ export default function CyberEscapeRoomStage() {
               </M3Button>
             ) : null}
             <M3Button
-              href="/"
+              href={onExitRoom ? undefined : backHref}
+              onClick={onExitRoom}
               variant="outlined"
               size="md"
               className="shrink-0 whitespace-nowrap"
@@ -150,56 +183,124 @@ export default function CyberEscapeRoomStage() {
         {/* 3D Museum Room Stage — intentionally free of Material Design 3 chrome */}
         <section className="flex flex-col overflow-hidden border border-[var(--md-sys-color-outline-variant)] bg-[#05080f] shadow-[0_0_60px_-25px_rgba(56,189,248,0.5)] lg:sticky lg:top-20">
           {/* Top Bar */}
-          <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#05080f]/85 px-3 py-2 sm:px-4 sm:py-2.5">
-            <span className="whitespace-nowrap font-mono text-[10px] font-semibold uppercase tracking-[0.3em] text-white/50">
+          <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#05080f]/90 px-3 py-2 sm:px-4 sm:py-2.5">
+            <span className="whitespace-nowrap font-mono text-[10px] font-semibold uppercase tracking-[0.28em] text-white/50">
               <span className="sm:hidden">Wing 04 · 3D Room</span>
               <span className="hidden sm:inline">Wing 04 · 3D Vault Room</span>
             </span>
             <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setCameraMode("overview")}
-                className={`h-8 whitespace-nowrap border px-2.5 font-mono text-[10px] uppercase tracking-[0.18em] transition-colors ${
-                  cameraMode === "overview"
-                    ? "border-white/40 bg-white/10 text-white"
-                    : "border-white/10 text-white/40 hover:text-white/70"
-                }`}
-              >
-                Overview
-              </button>
-              <button
-                type="button"
-                onClick={() => setCameraMode("focus")}
-                className={`h-8 whitespace-nowrap border px-2.5 font-mono text-[10px] uppercase tracking-[0.18em] transition-colors ${
-                  cameraMode === "focus"
-                    ? "border-white/40 bg-white/10 text-white"
-                    : "border-white/10 text-white/40 hover:text-white/70"
-                }`}
-              >
-                <span className="sm:hidden">Focus</span>
-                <span className="hidden sm:inline">Focus Node</span>
-              </button>
+              {(
+                [
+                  { id: "follow", short: "Follow", full: "Follow" },
+                  { id: "overview", short: "Room", full: "Overview" },
+                  { id: "focus", short: "Focus", full: "Focus Node" },
+                ] as const
+              ).map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  onClick={() => setCameraMode(mode.id)}
+                  className={`h-8 whitespace-nowrap border px-2 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors sm:px-2.5 ${
+                    cameraMode === mode.id
+                      ? "border-cyan-400/60 bg-cyan-400/15 text-white"
+                      : "border-white/10 text-white/45 hover:text-white/80"
+                  }`}
+                >
+                  <span className="sm:hidden">{mode.short}</span>
+                  <span className="hidden sm:inline">{mode.full}</span>
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* 3D Canvas Container */}
-          <div className="relative h-[260px] w-full overflow-hidden sm:h-[360px] lg:h-[520px]">
+          {/* 3D Canvas Container + Walkable Touch D-Pad + Proximity Interact */}
+          <div className="relative h-[290px] w-full overflow-hidden sm:h-[380px] lg:h-[520px]">
             <MuseumCipherRoom3D
               activePuzzleId={activePuzzleId}
               solvedIds={solvedIds}
               cameraMode={cameraMode}
               phase={phase}
               feedbackStatus={feedback.status}
+              mobileMoveRef={mobileMoveRef}
+              createCharacter={createCharacter}
               onSelectPuzzle={handleSelectPuzzle}
+              onNearbyPuzzleChange={setNearbyPuzzleId}
+              onInteractPuzzle={handleSelectPuzzle}
             />
+
+            {/* Touch / Mouse Walk D-Pad (non-M3 sharp dark pad) */}
+            <div
+              className="absolute bottom-3 left-3 z-10 grid grid-cols-3 gap-1 select-none"
+              aria-label="Character movement controls"
+            >
+              <span />
+              <button
+                type="button"
+                aria-label="Walk forward"
+                onPointerDown={() => setMoveDir(0, -1)}
+                onPointerUp={() => setMoveDir(0, 0)}
+                onPointerLeave={() => setMoveDir(0, 0)}
+                onPointerCancel={() => setMoveDir(0, 0)}
+                className="flex h-8 w-8 touch-none items-center justify-center border border-white/20 bg-[#05080f]/80 font-mono text-xs text-white/80 backdrop-blur active:border-cyan-400 active:bg-cyan-400/20"
+              >
+                &#9650;
+              </button>
+              <span />
+              <button
+                type="button"
+                aria-label="Walk left"
+                onPointerDown={() => setMoveDir(-1, 0)}
+                onPointerUp={() => setMoveDir(0, 0)}
+                onPointerLeave={() => setMoveDir(0, 0)}
+                onPointerCancel={() => setMoveDir(0, 0)}
+                className="flex h-8 w-8 touch-none items-center justify-center border border-white/20 bg-[#05080f]/80 font-mono text-xs text-white/80 backdrop-blur active:border-cyan-400 active:bg-cyan-400/20"
+              >
+                &#9664;
+              </button>
+              <button
+                type="button"
+                aria-label="Walk backward"
+                onPointerDown={() => setMoveDir(0, 1)}
+                onPointerUp={() => setMoveDir(0, 0)}
+                onPointerLeave={() => setMoveDir(0, 0)}
+                onPointerCancel={() => setMoveDir(0, 0)}
+                className="flex h-8 w-8 touch-none items-center justify-center border border-white/20 bg-[#05080f]/80 font-mono text-xs text-white/80 backdrop-blur active:border-cyan-400 active:bg-cyan-400/20"
+              >
+                &#9660;
+              </button>
+              <button
+                type="button"
+                aria-label="Walk right"
+                onPointerDown={() => setMoveDir(1, 0)}
+                onPointerUp={() => setMoveDir(0, 0)}
+                onPointerLeave={() => setMoveDir(0, 0)}
+                onPointerCancel={() => setMoveDir(0, 0)}
+                className="flex h-8 w-8 touch-none items-center justify-center border border-white/20 bg-[#05080f]/80 font-mono text-xs text-white/80 backdrop-blur active:border-cyan-400 active:bg-cyan-400/20"
+              >
+                &#9654;
+              </button>
+            </div>
+
+            {/* Proximity Prompt when standing near a 3D station */}
+            {nearbyPuzzle ? (
+              <div className="absolute bottom-3 right-3 z-10">
+                <button
+                  type="button"
+                  onClick={() => handleSelectPuzzle(nearbyPuzzle.id)}
+                  className="border border-cyan-400/70 bg-[#05080f]/90 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-cyan-200 backdrop-blur transition-colors hover:bg-cyan-400/20"
+                >
+                  [E] Open {nearbyPuzzle.year} Node
+                </button>
+              </div>
+            ) : null}
           </div>
 
           {/* Bottom Bar */}
-          <div className="flex items-center justify-between gap-2 border-t border-white/10 bg-[#05080f]/80 px-3 py-2 sm:gap-3 sm:px-4">
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/45">
-              <span className="sm:hidden">Drag · Tap exhibit</span>
+          <div className="flex items-center justify-between gap-2 border-t border-white/10 bg-[#05080f]/85 px-3 py-2 sm:gap-3 sm:px-4">
+            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/45">
+              <span className="sm:hidden">D-Pad / Tap floor to walk</span>
               <span className="hidden sm:inline">
-                Drag to look · Click a 3D exhibit to inspect
+                WASD / Tap floor to walk &middot; Click exhibit or press E
               </span>
             </span>
             <div className="flex shrink-0 items-center gap-3">
@@ -337,7 +438,7 @@ export default function CyberEscapeRoomStage() {
                     className="mt-3 w-full min-h-[48px]"
                     onClick={handleBeginFocus}
                   >
-                    Begin / Resume Focus
+                    Enter Walkable 3D Room
                   </M3Button>
                 ) : null}
               </M3Card>
