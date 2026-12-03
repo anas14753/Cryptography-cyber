@@ -106,7 +106,7 @@ src/
 - [x] **Step 5 — Server-Side SHA-256 API:** `POST /api/escape/check` (`03f8ee1`).
 - [x] **Step 6 — Three.js 3D Museum Room:** Architectural 3D room, camera framing, hydration fix (`15883f3`, `29d9332`, `01b74ec`).
 - [x] **Step 7 — Terminal HUD & Puzzle 1 (2006 Base64):** `Base64Scratchpad`, `PuzzleTerminalHUD`, split-screen Mobile/iPad/PC layout (`4cf6f3a`, `875c1a3`).
-- [ ] **Step 8 — Puzzle 2 (2026 Caesar Cipher):** `CaesarShiftWheel.tsx` + wire into `PuzzleTerminalHUD.tsx`.
+- [x] **Step 8 — Puzzle 2 (2026 Caesar Cipher):** `CaesarShiftWheel.tsx` (0–25 shift slider, `-1`/`+1`, live alphabet map) wired into `PuzzleTerminalHUD.tsx`.
 - [ ] **Step 9 — Puzzle 3 (2046 SHA-256 Hash Audit):** `Sha256HashLab.tsx` + wire into `PuzzleTerminalHUD.tsx`.
 - [x] **Step 10 — Spacious Walkable 3D Room + Pluggable Character + 3D Plaques:** Expanded `30×28` gallery, `characterRig.ts` (`createDefaultExplorerRig` + `createCharacter` adapter hook for Main Project), `WASD`/Arrows + Mobile D-pad + tap-floor walk, proximity prompt (`E`), `Follow`/`Overview`/`Focus` cameras, 3D era plaques, and individual Vault ring lock-in.
 - [ ] **Step 11 — Victory Screen (`VictoryOverlay.tsx`):** `FLAG{[APP_NAME]_secured}`, completion time, 3-Era recap, Replay, and `onExitRoom` / `backHref` hook.

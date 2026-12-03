@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import type { EscapePuzzleConfig, PuzzleId } from "../../config/escapeConfig";
 import type { EscapeFeedback } from "../../hooks/useEscapeGame";
 import Base64Scratchpad from "../tools/Base64Scratchpad";
+import CaesarShiftWheel from "../tools/CaesarShiftWheel";
 
 interface PuzzleTerminalHUDProps {
   puzzle: EscapePuzzleConfig;
@@ -105,9 +106,11 @@ export default function PuzzleTerminalHUD({
 
         {puzzle.toolType === "base64" ? (
           <Base64Scratchpad samplePayload={puzzle.artifactPayload} />
+        ) : puzzle.toolType === "caesar" ? (
+          <CaesarShiftWheel samplePayload={puzzle.artifactPayload} />
         ) : (
           <div className="border border-dashed border-white/15 bg-[#09111e] px-3 py-2 font-mono text-[11px] text-white/40">
-            Interactive cipher workbench coming in Step 8/9
+            Interactive SHA-256 Hash Lab coming in Step 9
           </div>
         )}
 
