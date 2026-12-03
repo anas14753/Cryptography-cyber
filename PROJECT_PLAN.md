@@ -109,7 +109,7 @@ src/
 
 - [x] **Step 1 — GitHub & Local Repo Isolation:** `anas14753/Cryptography-cyber` linked on `main` (`40ae128`).
 - [x] **Step 2 — Next.js + Three.js Scaffold:** Next.js 16.5.0 (App Router, TS, Tailwind 4.3.3), `three@^0.187.0` & `@types/three@^0.187.0`, verified `npm run lint`, `npm run build`, and local `npm run dev` (`HTTP 200`).
-- [ ] **Step 3 — Design System & Museum Room Layout:** Dark gallery theme tokens, typography, header/nav/footer shell, `.env.example`, Vercel build check.
+- [x] **Step 3 — Design System & Museum Room Layout:** Dark gallery theme tokens (`globals.css`), `MuseumHeader`/`MuseumFooter`, Museum Hub preview (`/`), `/cyber-escape-challenge` visual shell, `.env.example`, lint & build verified.
 - [ ] **Step 4 — Centralized Config & Game State Hook:** `escapeConfig.ts` (2006–2046 museum story, zero answers) + `useEscapeGame.ts` (`intro -> 1 -> 2 -> 3 -> victory`, timer, `localStorage`, 2-fail hint unlock).
 - [ ] **Step 5 — Server-Side SHA-256 Verification API:** `POST /api/escape/check` + unit/curl verification (valid, invalid, whitespace, case-insensitivity, bad payloads).
 - [ ] **Step 6 — Three.js 3D Museum Room (`MuseumCipherRoom3D`):** Gallery room, 3 era pedestals (2006, 2026, 2046), central 2046 vault portal, raycast click + smooth camera fly-to, WebGL fallback, `.dispose()`.
