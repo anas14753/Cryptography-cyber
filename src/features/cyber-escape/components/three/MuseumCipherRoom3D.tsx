@@ -51,6 +51,8 @@ export default function MuseumCipherRoom3D(props: MuseumCipherRoom3DProps) {
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setClearColor(0x05080f, 1);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
     Object.assign(renderer.domElement.style, { display: "block", width: "100%", height: "100%", touchAction: "none" });
     container.appendChild(renderer.domElement);
 
@@ -60,6 +62,12 @@ export default function MuseumCipherRoom3D(props: MuseumCipherRoom3DProps) {
     const rig: MuseumRoomRig = buildMuseumRoomScene(scene);
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2(0, 0);
+    const dragOffset = new THREE.Vector2(0, 0);
+    const zeroDrag = new THREE.Vector2(0, 0);
+    const dragPos = new THREE.Vector2(0, 0);
+    let dragging = false;
+    let dragMoved = 0;
+    let suppressClick = false;
     let hoveredId: PuzzleId | null = null;
 
     const updatePointer = (event: { clientX: number; clientY: number }) => {
@@ -72,17 +80,38 @@ export default function MuseumCipherRoom3D(props: MuseumCipherRoom3DProps) {
       const id = raycaster.intersectObjects(rig.hitTargets, false)[0]?.object.userData.puzzleId;
       return id === 1 || id === 2 || id === 3 ? id : null;
     };
+    const onPointerDown = (event: PointerEvent) => {
+      if (propsRef.current.cameraMode !== "overview") return;
+      dragging = true;
+      dragMoved = 0;
+      suppressClick = false;
+      dragPos.set(event.clientX, event.clientY);
+      updatePointer(event);
+    };
     const onPointerMove = (event: PointerEvent) => {
       updatePointer(event);
+      if (dragging) {
+        const dx = event.clientX - dragPos.x, dy = event.clientY - dragPos.y;
+        dragPos.set(event.clientX, event.clientY);
+        dragMoved += Math.hypot(dx, dy);
+        if (dragMoved > 6) suppressClick = true;
+        dragOffset.x = THREE.MathUtils.clamp(dragOffset.x + dx * 0.006, -1.2, 1.2);
+        dragOffset.y = THREE.MathUtils.clamp(dragOffset.y + dy * 0.004, -0.55, 0.55);
+      }
       hoveredId = pickPuzzle();
       renderer.domElement.style.cursor = hoveredId ? "pointer" : "default";
     };
+    const onPointerUp = () => { dragging = false; };
     const onClick = (event: MouseEvent) => {
+      if (suppressClick) { suppressClick = false; return; }
       updatePointer(event);
       const id = pickPuzzle();
       if (id !== null) propsRef.current.onSelectPuzzle?.(id);
     };
+    renderer.domElement.addEventListener("pointerdown", onPointerDown);
     renderer.domElement.addEventListener("pointermove", onPointerMove);
+    renderer.domElement.addEventListener("pointerup", onPointerUp);
+    renderer.domElement.addEventListener("pointercancel", onPointerUp);
     renderer.domElement.addEventListener("click", onClick);
 
     const resize = () => {
@@ -98,7 +127,7 @@ export default function MuseumCipherRoom3D(props: MuseumCipherRoom3DProps) {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const clock = new THREE.Clock();
     const desiredPosition = new THREE.Vector3();
-    const desiredLook = new THREE.Vector3(0, 1.25, -1.2);
+    const desiredLook = new THREE.Vector3(0, 1.65, -1.3);
     const lookTarget = desiredLook.clone();
     let frame = 0;
 
@@ -107,14 +136,15 @@ export default function MuseumCipherRoom3D(props: MuseumCipherRoom3DProps) {
       const delta = Math.min(clock.getDelta(), 0.1), time = clock.elapsedTime;
       const { activePuzzleId, cameraMode, phase, feedbackStatus, solvedIds } = propsRef.current;
       const station = STATION_COORDS[activePuzzleId];
-      if (cameraMode === "focus") {
-        desiredPosition.set(station.x * 0.92 + pointer.x * 0.15, 2.15 + pointer.y * 0.1, station.z + 2.85);
-        desiredLook.set(station.x, 1.35, station.z);
-      } else {
-        desiredPosition.set(pointer.x * 0.5, 3.6 + pointer.y * 0.25, 7.8);
-        desiredLook.set(0, 1.25, -1.2);
-      }
       const ease = reducedMotion ? 1 : 1 - Math.pow(0.0015, delta);
+      if (cameraMode === "focus") {
+        dragOffset.lerp(zeroDrag, ease);
+        desiredPosition.set(station.x * 0.9 + pointer.x * 0.16, 2.25 + pointer.y * 0.1, station.z + 2.9);
+        desiredLook.set(station.x, 1.55, station.z);
+      } else {
+        desiredPosition.set(pointer.x * 0.65 + dragOffset.x, 3.85 + pointer.y * 0.3 + dragOffset.y, 8.6);
+        desiredLook.set(0, 1.65, -1.3);
+      }
       camera.position.lerp(desiredPosition, ease);
       lookTarget.lerp(desiredLook, ease);
       camera.lookAt(lookTarget);
@@ -164,7 +194,10 @@ export default function MuseumCipherRoom3D(props: MuseumCipherRoom3DProps) {
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointermove", onPointerMove);
+      renderer.domElement.removeEventListener("pointerup", onPointerUp);
+      renderer.domElement.removeEventListener("pointercancel", onPointerUp);
       renderer.domElement.removeEventListener("click", onClick);
       disposeMuseumScene(scene);
       renderer.dispose();
@@ -173,7 +206,7 @@ export default function MuseumCipherRoom3D(props: MuseumCipherRoom3DProps) {
   }, []);
 
   return (
-    <div ref={containerRef} className="relative h-[320px] sm:h-[440px] lg:h-[540px] w-full overflow-hidden bg-[#05080f]">
+    <div ref={containerRef} className="relative h-[340px] sm:h-[440px] lg:h-[560px] w-full overflow-hidden bg-[#05080f]">
       {failed ? (
         <div className="flex h-full w-full items-center justify-center px-6 text-center">
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-white/50">

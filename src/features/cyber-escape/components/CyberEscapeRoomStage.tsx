@@ -14,7 +14,7 @@ const MuseumCipherRoom3D = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-[320px] sm:h-[440px] lg:h-[540px] items-center justify-center bg-[#05080f] font-mono text-xs uppercase tracking-[0.25em] text-white/50">
+      <div className="flex h-[340px] sm:h-[440px] lg:h-[560px] items-center justify-center bg-[#05080f] font-mono text-xs uppercase tracking-[0.25em] text-white/50">
         Initializing 3D Vault Room...
       </div>
     ),
@@ -58,8 +58,8 @@ export default function CyberEscapeRoomStage() {
   return (
     <div className="flex flex-col gap-4 md:gap-6">
       {/* Mission status strip */}
-      <section className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)]/90 px-4 py-3 backdrop-blur">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)]/90 px-4 py-2.5 backdrop-blur">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <div className="flex items-center gap-2">
               <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-[var(--md-sys-color-on-surface-variant)]">
@@ -80,19 +80,22 @@ export default function CyberEscapeRoomStage() {
             <div className="flex items-center gap-2">
               <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--danger)]" />
               <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-[var(--md-sys-color-on-surface-variant)]">
-                Live
+                Timer:
+              </span>
+              <span className="font-mono text-sm font-bold tabular-nums text-[var(--era-2046)]">
+                {formatElapsed(elapsedSeconds)}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-high)] px-3 py-1.5">
-            <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-[var(--md-sys-color-on-surface-variant)]">
-              Timer
-            </span>
-            <span className="font-mono text-sm font-bold tabular-nums text-[var(--era-2046)]">
-              {formatElapsed(elapsedSeconds)}
-            </span>
-          </div>
+          <M3Button
+            href="/"
+            variant="outlined"
+            size="md"
+            className="shrink-0"
+          >
+            &larr; Museum Hub
+          </M3Button>
         </div>
       </section>
 
@@ -138,25 +141,45 @@ export default function CyberEscapeRoomStage() {
             feedbackStatus={feedback.status}
             onSelectPuzzle={handleSelectPuzzle}
           />
+
+          <div className="absolute inset-x-0 bottom-0 z-10 flex items-center justify-between gap-3 border-t border-white/10 bg-[#05080f]/80 px-4 py-2 backdrop-blur">
+            <span className="min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.18em] text-white/45">
+              Drag to look &middot; Click a 3D exhibit to inspect
+            </span>
+            <div className="flex shrink-0 items-center gap-3">
+              {ESCAPE_CONFIG.puzzles.map((puzzle) => (
+                <span
+                  key={puzzle.id}
+                  className="flex items-center gap-1.5 font-mono text-[10px] tracking-[0.15em] text-white/40"
+                >
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: puzzle.eraColor }}
+                  />
+                  {puzzle.year}
+                </span>
+              ))}
+            </div>
+          </div>
         </section>
 
         {/* Mission Briefing & Era Station Selector */}
         <aside className="flex flex-col gap-4">
-          <M3Card variant="filled">
+          <M3Card variant="filled" className="p-4 sm:p-5">
             <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.3em] text-[var(--era-2006)]">
               Mission Briefing
             </span>
-            <h1 className="mt-2 text-xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)] sm:text-2xl">
+            <h1 className="mt-2 text-lg font-bold tracking-tight text-[var(--md-sys-color-on-surface)] sm:text-xl">
               {ESCAPE_CONFIG.wingTitle}
             </h1>
-            <p className="mt-3 text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+            <p className="mt-2 text-[13px] leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
               {ESCAPE_CONFIG.missionStory}
             </p>
             {phase === "intro" ? (
               <M3Button
                 variant="filled"
-                size="lg"
-                className="mt-4 w-full min-h-[48px]"
+                size="md"
+                className="mt-3 w-full min-h-[48px]"
                 onClick={startMission}
               >
                 Begin / Resume Focus
@@ -164,7 +187,7 @@ export default function CyberEscapeRoomStage() {
             ) : null}
           </M3Card>
 
-          <M3Card variant="outlined">
+          <M3Card variant="outlined" className="p-4 sm:p-5">
             <div className="mb-3 flex items-center justify-between">
               <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.3em] text-[var(--md-sys-color-on-surface-variant)]">
                 Era Stations
@@ -174,7 +197,7 @@ export default function CyberEscapeRoomStage() {
               </span>
             </div>
 
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-2">
               {ESCAPE_CONFIG.puzzles.map((puzzle, index) => {
                 const solved = solvedIds.includes(puzzle.id);
                 const active = activePuzzleId === puzzle.id;
@@ -201,7 +224,7 @@ export default function CyberEscapeRoomStage() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span
-                        className="block font-mono text-xs font-bold"
+                        className="block truncate font-mono text-xs font-bold"
                         style={{ color: puzzle.eraColor }}
                       >
                         {puzzle.year} &middot; {puzzle.title}
@@ -210,22 +233,19 @@ export default function CyberEscapeRoomStage() {
                         {puzzle.category}
                       </span>
                     </span>
-                    <span className="font-mono text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                    <span
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border font-mono text-[10px] font-bold ${
+                        solved
+                          ? "border-[var(--era-2046)] text-[var(--era-2046)]"
+                          : "border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)]"
+                      }`}
+                    >
                       {solved ? "OK" : "\u2192"}
                     </span>
                   </button>
                 );
               })}
             </div>
-
-            <M3Button
-              href="/"
-              variant="outlined"
-              size="lg"
-              className="mt-4 w-full min-h-[48px]"
-            >
-              &larr; Return to Museum Hub
-            </M3Button>
           </M3Card>
         </aside>
       </div>
