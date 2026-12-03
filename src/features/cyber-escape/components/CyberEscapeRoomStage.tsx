@@ -22,6 +22,10 @@ import {
 } from "../utils/escapeAudio";
 import PuzzleTerminalHUD from "./hud/PuzzleTerminalHUD";
 import VictoryOverlay from "./hud/VictoryOverlay";
+import VaultAuditLog, {
+  type AuditLevel,
+  type AuditLogEntry,
+} from "./hud/VaultAuditLog";
 import RoomMinimap, { type PlayerPose } from "./three/RoomMinimap";
 import type { CharacterFactory } from "./three/characterRig";
 import type { CameraMode, MobileMoveVector } from "./three/MuseumCipherRoom3D";
@@ -73,6 +77,13 @@ export default function CyberEscapeRoomStage({
   const mobileMoveRef = useRef<MobileMoveVector>({ x: 0, z: 0 });
   const playerPoseRef = useRef<PlayerPose>({ x: 0, z: 5.2, yaw: Math.PI });
 
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const nextLogIdRef = useRef(1);
+  const elapsedRef = useRef(elapsedSeconds);
+  useEffect(() => {
+    elapsedRef.current = elapsedSeconds;
+  }, [elapsedSeconds]);
+
   const [isMuted, setIsMuted] = useState(false);
   const isMutedRef = useRef(false);
   useEffect(() => {
@@ -84,20 +95,55 @@ export default function CyberEscapeRoomStage({
 
   const prevPhaseRef = useRef(phase);
   const prevFeedbackStatusRef = useRef(feedback.status);
+  const appendAuditLog = useCallback(
+    (node: string, event: string, level: AuditLevel) => {
+      const entry: AuditLogEntry = {
+        id: nextLogIdRef.current++,
+        time: formatElapsed(elapsedRef.current),
+        node,
+        event,
+        level,
+      };
+      setAuditLogs((prev) => [...prev.slice(-15), entry]);
+    },
+    [],
+  );
   useEffect(() => {
-    if (prevPhaseRef.current === "playing" && phase === "victory") {
-      playVictoryChord(isMutedRef.current);
-    }
-    if (feedback.status !== prevFeedbackStatusRef.current) {
-      if (feedback.status === "correct") {
-        playUnlockChime(isMutedRef.current);
-      } else if (feedback.status === "wrong" || feedback.status === "error") {
-        playAccessDenied(isMutedRef.current);
-      }
-    }
+    const becameVictory = prevPhaseRef.current === "playing" && phase === "victory";
+    const statusChanged = feedback.status !== prevFeedbackStatusRef.current;
+    const currentStatus = feedback.status;
+    const currentPuzzleId = feedback.puzzleId;
     prevPhaseRef.current = phase;
     prevFeedbackStatusRef.current = feedback.status;
-  }, [phase, feedback.status]);
+    if (!becameVictory && !statusChanged) return;
+    if (becameVictory) playVictoryChord(isMutedRef.current);
+    if (statusChanged) {
+      if (currentStatus === "correct") playUnlockChime(isMutedRef.current);
+      if (currentStatus === "wrong" || currentStatus === "error")
+        playAccessDenied(isMutedRef.current);
+    }
+    queueMicrotask(() => {
+      if (statusChanged) {
+        const nodeTag = currentPuzzleId ? `NODE_0${currentPuzzleId}` : "SYSTEM";
+        if (currentStatus === "checking") {
+          appendAuditLog(nodeTag, "VERIFY_REQUEST · Checking digest", "info");
+        } else if (currentStatus === "correct") {
+          appendAuditLog(nodeTag, "CHECK_200_OK · Lock released", "success");
+        } else if (currentStatus === "wrong") {
+          appendAuditLog(nodeTag, "ACCESS_DENIED · Invalid token", "warn");
+        } else if (currentStatus === "error") {
+          appendAuditLog(
+            nodeTag,
+            "GATEWAY_ALERT · Verification halted",
+            "error",
+          );
+        }
+      }
+      if (becameVictory) {
+        appendAuditLog("VAULT_2046", "ARCHIVE_OPEN · All 3 locks released", "success");
+      }
+    });
+  }, [phase, feedback.status, feedback.puzzleId, appendAuditLog]);
 
   const activePuzzleIndex = Math.max(
     0,
@@ -116,19 +162,21 @@ export default function CyberEscapeRoomStage({
   const handleSelectPuzzle = useCallback(
     (id: PuzzleId) => {
       playToneClick(isMuted);
+      appendAuditLog(`NODE_0${id}`, "TERMINAL_FOCUS · Station opened", "info");
       if (phase === "intro") {
         startMission();
       }
       selectPuzzle(id);
       setCameraMode("focus");
     },
-    [isMuted, phase, selectPuzzle, startMission],
+    [isMuted, phase, selectPuzzle, startMission, appendAuditLog],
   );
 
   const handleBeginFocus = () => {
     playToneClick(isMuted);
     if (phase === "intro") {
       startMission();
+      appendAuditLog("GALLERY", "SESSION_START · Explorer deployed", "info");
     }
     setCameraMode("follow");
   };
@@ -143,6 +191,7 @@ export default function CyberEscapeRoomStage({
     setCameraMode("follow");
     setShowBriefing(false);
     setInspectSolvedStations(false);
+    setAuditLogs([]);
   };
 
   const handleToggleAudio = () => {
@@ -348,7 +397,7 @@ export default function CyberEscapeRoomStage({
             </div>
 
             {/* Proximity Prompt when standing near a 3D station */}
-            {nearbyPuzzle ? (
+            {nearbyPuzzle && (phase !== "victory" || inspectSolvedStations) ? (
               <div className="absolute bottom-3 right-3 z-10">
                 <button
                   type="button"
@@ -569,6 +618,7 @@ export default function CyberEscapeRoomStage({
               </M3Card>
             </>
           )}
+          {auditLogs.length > 0 ? <VaultAuditLog entries={auditLogs} /> : null}
         </aside>
       </div>
     </div>
