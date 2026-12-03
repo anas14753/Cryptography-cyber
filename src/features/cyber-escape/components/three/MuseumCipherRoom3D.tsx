@@ -23,6 +23,9 @@ export type CameraMode = "follow" | "overview" | "focus";
 type Phase = "intro" | "playing" | "victory";
 type FeedbackStatus = "idle" | "checking" | "correct" | "wrong" | "error";
 
+import type { PlayerPose } from "./RoomMinimap";
+export type { PlayerPose };
+
 export interface MobileMoveVector {
   x: number;
   z: number;
@@ -35,6 +38,7 @@ interface MuseumCipherRoom3DProps {
   phase: Phase;
   feedbackStatus?: FeedbackStatus;
   mobileMoveRef?: MutableRefObject<MobileMoveVector>;
+  playerPoseRef?: MutableRefObject<PlayerPose>;
   createCharacter?: CharacterFactory;
   onSelectPuzzle?: (id: PuzzleId) => void;
   onNearbyPuzzleChange?: (id: PuzzleId | null) => void;
@@ -268,6 +272,42 @@ export default function MuseumCipherRoom3D(props: MuseumCipherRoom3DProps) {
     const lookTarget = desiredLook.clone();
     let frame = 0;
 
+    const BURST_COUNT = 36;
+    const burstPositions = new Float32Array(BURST_COUNT * 3);
+    for (let i = 0; i < BURST_COUNT; i += 1) {
+      const angle = (i / BURST_COUNT) * Math.PI * 2;
+      burstPositions[i * 3] = Math.cos(angle) * 0.15;
+      burstPositions[i * 3 + 1] = 0.1 + Math.random() * 0.3;
+      burstPositions[i * 3 + 2] = Math.sin(angle) * 0.15;
+    }
+    const burstGeometry = new THREE.BufferGeometry().setAttribute(
+      "position",
+      new THREE.BufferAttribute(new Float32Array(BURST_COUNT * 3), 3),
+    );
+    const burstMaterial = new THREE.PointsMaterial({
+      color: 0x6ee7b7,
+      size: 0.12,
+      transparent: true,
+      opacity: 0.85,
+    });
+    const burstPoints = new THREE.Points(burstGeometry, burstMaterial);
+    burstPoints.visible = false;
+    scene.add(burstPoints);
+    const burstVelocities = new Float32Array(BURST_COUNT * 3);
+    for (let i = 0; i < BURST_COUNT; i += 1) {
+      const angle = (i / BURST_COUNT) * Math.PI * 2;
+      burstVelocities[i * 3] = Math.cos(angle) * 0.18;
+      burstVelocities[i * 3 + 1] = 0.25 + Math.random() * 0.15;
+      burstVelocities[i * 3 + 2] = Math.sin(angle) * 0.18;
+    }
+    let burstLife = 0;
+    const burstMaxLife = 0.8;
+    let burstPointsX = 0;
+    let burstPointsY = 2.2;
+    let burstPointsZ = -6.8;
+    let prevSolvedIds = [...propsRef.current.solvedIds] as PuzzleId[];
+    let prevPhase = propsRef.current.phase;
+
     const animate = () => {
       frame = requestAnimationFrame(animate);
       const delta = Math.min(clock.getDelta(), 0.1);
@@ -279,7 +319,37 @@ export default function MuseumCipherRoom3D(props: MuseumCipherRoom3DProps) {
         feedbackStatus,
         solvedIds,
         mobileMoveRef,
+        playerPoseRef,
       } = propsRef.current;
+
+      if (playerPoseRef) {
+        playerPoseRef.current.x = character.group.position.x;
+        playerPoseRef.current.z = character.group.position.z;
+        playerPoseRef.current.yaw = character.group.rotation.y;
+      }
+
+      const solvedIdList = solvedIds as PuzzleId[];
+      if (solvedIdList.length === 0) {
+        prevSolvedIds = [];
+      }
+      const newSolved = solvedIdList.find((id) => !prevSolvedIds.includes(id));
+      const newId = newSolved as PuzzleId | undefined;
+      const isVictoryTransition = prevPhase !== "victory" && phase === "victory";
+
+      if ((newId !== undefined || isVictoryTransition) && burstLife <= 0) {
+        if (!reducedMotion) {
+          burstPointsX = newId !== undefined ? STATION_COORDS[newId].x : 0;
+          burstPointsY = 1.4;
+          burstPointsZ = newId !== undefined ? STATION_COORDS[newId].z : -6.8;
+          burstPoints.position.set(burstPointsX, burstPointsY, burstPointsZ);
+          burstLife = isVictoryTransition ? 1.1 : 0.8;
+          burstPoints.visible = true;
+        }
+        character.triggerCelebrate?.();
+      }
+
+      prevSolvedIds = [...solvedIdList];
+      prevPhase = phase;
 
       // 1. Compute character movement from keyboard, mobile D-pad, or click-to-walk
       let moveX = 0;
@@ -488,16 +558,25 @@ export default function MuseumCipherRoom3D(props: MuseumCipherRoom3DProps) {
         }
       }
 
-      if (!reducedMotion) {
-        rig.particles.rotation.y += delta * 0.03;
-        const attr = rig.particles.geometry.getAttribute(
-          "position",
-        ) as THREE.BufferAttribute;
-        for (let i = 0; i < attr.count; i += 1) {
-          const next = attr.getY(i) + delta * 0.18;
-          attr.setY(i, next > 6.5 ? 0 : next);
+      if (!reducedMotion && burstLife > 0) {
+        burstLife -= delta;
+        const elapsed = burstMaxLife - burstLife;
+        const attr = burstPoints.geometry.getAttribute("position") as THREE.BufferAttribute;
+        for (let i = 0; i < BURST_COUNT; i += 1) {
+          attr.setXYZ(
+            i,
+            burstPositions[i * 3] + burstVelocities[i * 3] * elapsed * 4.5,
+            burstPositions[i * 3 + 1] + burstVelocities[i * 3 + 1] * elapsed * 4.5,
+            burstPositions[i * 3 + 2] + burstVelocities[i * 3 + 2] * elapsed * 4.5,
+          );
+          if (burstMaterial.opacity !== undefined) {
+            burstMaterial.opacity = Math.max(0, (burstLife / burstMaxLife) * 0.9);
+          }
         }
         attr.needsUpdate = true;
+        if (burstLife <= 0) {
+          burstPoints.visible = false;
+        }
       }
 
       renderer.render(scene, camera);

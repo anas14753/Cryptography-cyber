@@ -10,6 +10,68 @@ const ANSWER_DIGESTS: Record<1 | 2 | 3, string> = {
 
 const MAX_ANSWER_LENGTH = 256;
 
+const WINDOW_MS = 60_000;
+const MAX_REQUESTS_PER_WINDOW = 20;
+const MAX_TRACKED_CLIENTS = 500;
+
+type RateLimitResult =
+  | { allowed: true; remaining: number }
+  | { allowed: false; retryAfterSeconds: number };
+
+const requestTimestamps = new Map<string, number[]>();
+
+function extractClientKey(request: Request): string {
+  const forwardedFor = request.headers.get("x-forwarded-for");
+  if (forwardedFor) {
+    const firstHop = forwardedFor.split(",")[0]?.trim();
+    if (firstHop) return firstHop;
+  }
+
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+
+  return "local-client";
+}
+
+function pruneStaleEntries(now: number): void {
+  if (requestTimestamps.size <= MAX_TRACKED_CLIENTS) return;
+
+  for (const [key, timestamps] of requestTimestamps) {
+    const latest = timestamps[timestamps.length - 1];
+    if (latest === undefined || now - latest >= WINDOW_MS) {
+      requestTimestamps.delete(key);
+    }
+  }
+}
+
+function consumeRateLimit(clientKey: string): RateLimitResult {
+  const now = Date.now();
+  pruneStaleEntries(now);
+
+  const windowStart = now - WINDOW_MS;
+  const recent = (requestTimestamps.get(clientKey) ?? []).filter(
+    (timestamp) => timestamp > windowStart,
+  );
+
+  if (recent.length >= MAX_REQUESTS_PER_WINDOW) {
+    const oldestInWindow = recent[0];
+    const retryAfterSeconds = Math.max(
+      1,
+      Math.ceil((oldestInWindow + WINDOW_MS - now) / 1000),
+    );
+
+    return { allowed: false, retryAfterSeconds };
+  }
+
+  recent.push(now);
+  requestTimestamps.set(clientKey, recent);
+
+  return {
+    allowed: true,
+    remaining: MAX_REQUESTS_PER_WINDOW - recent.length,
+  };
+}
+
 function resolvePuzzleId(value: unknown): 1 | 2 | 3 | null {
   if (value === 1 || value === 2 || value === 3) return value;
   if (value === "1") return 1;
@@ -23,6 +85,24 @@ function errorResponse(error: string) {
 }
 
 export async function POST(request: Request) {
+  const rateLimit = consumeRateLimit(extractClientKey(request));
+
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      {
+        error: "Too many verification attempts. Please wait before retrying.",
+        retryAfterSeconds: rateLimit.retryAfterSeconds,
+      },
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(rateLimit.retryAfterSeconds),
+          "Cache-Control": "no-store",
+        },
+      },
+    );
+  }
+
   let body: unknown;
 
   try {
@@ -73,6 +153,11 @@ export async function POST(request: Request) {
 
   return NextResponse.json(
     { correct },
-    { headers: { "Cache-Control": "no-store" } },
+    {
+      headers: {
+        "Cache-Control": "no-store",
+        "X-RateLimit-Remaining": String(rateLimit.remaining),
+      },
+    },
   );
 }

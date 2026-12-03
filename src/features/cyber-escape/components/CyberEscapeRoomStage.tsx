@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import M3Button from "@/components/m3/M3Button";
 import M3Card from "@/components/m3/M3Card";
@@ -12,7 +12,17 @@ import {
   type PuzzleId,
 } from "../config/escapeConfig";
 import { formatElapsed, useEscapeGame } from "../hooks/useEscapeGame";
+import {
+  playAccessDenied,
+  playToneClick,
+  playUnlockChime,
+  playVictoryChord,
+  readMutedPreference,
+  writeMutedPreference,
+} from "../utils/escapeAudio";
 import PuzzleTerminalHUD from "./hud/PuzzleTerminalHUD";
+import VictoryOverlay from "./hud/VictoryOverlay";
+import RoomMinimap, { type PlayerPose } from "./three/RoomMinimap";
 import type { CharacterFactory } from "./three/characterRig";
 import type { CameraMode, MobileMoveVector } from "./three/MuseumCipherRoom3D";
 
@@ -58,8 +68,36 @@ export default function CyberEscapeRoomStage({
 
   const [cameraMode, setCameraMode] = useState<CameraMode>("follow");
   const [showBriefing, setShowBriefing] = useState(false);
+  const [inspectSolvedStations, setInspectSolvedStations] = useState(false);
   const [nearbyPuzzleId, setNearbyPuzzleId] = useState<PuzzleId | null>(null);
   const mobileMoveRef = useRef<MobileMoveVector>({ x: 0, z: 0 });
+  const playerPoseRef = useRef<PlayerPose>({ x: 0, z: 5.2, yaw: Math.PI });
+
+  const [isMuted, setIsMuted] = useState(false);
+  const isMutedRef = useRef(false);
+  useEffect(() => {
+    isMutedRef.current = isMuted;
+  }, [isMuted]);
+  useEffect(() => {
+    queueMicrotask(() => setIsMuted(readMutedPreference()));
+  }, []);
+
+  const prevPhaseRef = useRef(phase);
+  const prevFeedbackStatusRef = useRef(feedback.status);
+  useEffect(() => {
+    if (prevPhaseRef.current === "playing" && phase === "victory") {
+      playVictoryChord(isMutedRef.current);
+    }
+    if (feedback.status !== prevFeedbackStatusRef.current) {
+      if (feedback.status === "correct") {
+        playUnlockChime(isMutedRef.current);
+      } else if (feedback.status === "wrong" || feedback.status === "error") {
+        playAccessDenied(isMutedRef.current);
+      }
+    }
+    prevPhaseRef.current = phase;
+    prevFeedbackStatusRef.current = feedback.status;
+  }, [phase, feedback.status]);
 
   const activePuzzleIndex = Math.max(
     0,
@@ -77,26 +115,43 @@ export default function CyberEscapeRoomStage({
 
   const handleSelectPuzzle = useCallback(
     (id: PuzzleId) => {
+      playToneClick(isMuted);
       if (phase === "intro") {
         startMission();
       }
       selectPuzzle(id);
       setCameraMode("focus");
     },
-    [phase, selectPuzzle, startMission],
+    [isMuted, phase, selectPuzzle, startMission],
   );
 
   const handleBeginFocus = () => {
+    playToneClick(isMuted);
     if (phase === "intro") {
       startMission();
     }
     setCameraMode("follow");
   };
 
+  const handleSetCameraMode = (mode: CameraMode) => {
+    playToneClick(isMuted);
+    setCameraMode(mode);
+  };
+
   const handleReset = () => {
     resetMission();
     setCameraMode("follow");
     setShowBriefing(false);
+    setInspectSolvedStations(false);
+  };
+
+  const handleToggleAudio = () => {
+    const nextMuted = !isMuted;
+    setIsMuted(nextMuted);
+    writeMutedPreference(nextMuted);
+    if (!nextMuted) {
+      playToneClick(false);
+    }
   };
 
   const setMoveDir = (x: number, z: number) => {
@@ -155,6 +210,15 @@ export default function CyberEscapeRoomStage({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={!isMuted}
+              aria-label="Toggle sound effects"
+              onClick={handleToggleAudio}
+              className="min-h-[40px] whitespace-nowrap rounded-full border border-[var(--md-sys-color-outline-variant)] px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--md-sys-color-on-surface-variant)] transition-colors hover:border-[var(--md-sys-color-outline)] hover:text-[var(--md-sys-color-on-surface)]"
+            >
+              {isMuted ? "SFX Off" : "SFX On"}
+            </button>
             {solvedIds.length > 0 || phase !== "intro" ? (
               <M3Button
                 variant="text"
@@ -199,7 +263,7 @@ export default function CyberEscapeRoomStage({
                 <button
                   key={mode.id}
                   type="button"
-                  onClick={() => setCameraMode(mode.id)}
+                  onClick={() => handleSetCameraMode(mode.id)}
                   className={`h-8 whitespace-nowrap border px-2 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors sm:px-2.5 ${
                     cameraMode === mode.id
                       ? "border-cyan-400/60 bg-cyan-400/15 text-white"
@@ -222,11 +286,13 @@ export default function CyberEscapeRoomStage({
               phase={phase}
               feedbackStatus={feedback.status}
               mobileMoveRef={mobileMoveRef}
+              playerPoseRef={playerPoseRef}
               createCharacter={createCharacter}
               onSelectPuzzle={handleSelectPuzzle}
               onNearbyPuzzleChange={setNearbyPuzzleId}
               onInteractPuzzle={handleSelectPuzzle}
             />
+            <RoomMinimap playerPoseRef={playerPoseRef} solvedIds={solvedIds} activePuzzleId={activePuzzleId} />
 
             {/* Touch / Mouse Walk D-Pad (non-M3 sharp dark pad) */}
             <div
@@ -325,99 +391,97 @@ export default function CyberEscapeRoomStage({
           {showConsole ? (
             <>
               {phase === "victory" ? (
-                <M3Card
-                  variant="filled"
-                  className="border border-[var(--era-2046)]/40 p-4 sm:p-5"
-                >
-                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.3em] text-[var(--era-2046)]">
-                    Archive Restored
-                  </span>
-                  <p className="mt-2 text-[13px] leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-                    {ESCAPE_CONFIG.victoryTitle}
-                  </p>
-                  <M3Button
-                    variant="filled"
-                    size="md"
-                    className="mt-3 w-full min-h-[48px]"
-                    onClick={handleReset}
-                  >
-                    Replay Challenge
-                  </M3Button>
-                </M3Card>
+                <VictoryOverlay
+                  appName={appName}
+                  elapsedSeconds={elapsedSeconds}
+                  attempts={attempts}
+                  solvedCount={solvedIds.length}
+                  backHref={backHref}
+                  onReplay={handleReset}
+                  onExitRoom={onExitRoom}
+                  showStations={inspectSolvedStations}
+                  onToggleStations={() =>
+                    setInspectSolvedStations((previous) => !previous)
+                  }
+                />
               ) : null}
 
-              {/* Station Switcher Tab Bar + Briefing toggle */}
-              <div className="flex items-stretch gap-1.5">
-                <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5">
-                  {ESCAPE_CONFIG.puzzles.map((puzzle, index) => {
-                    const solved = solvedIds.includes(puzzle.id);
-                    const active = activePuzzleId === puzzle.id;
-                    return (
-                      <button
-                        key={puzzle.id}
-                        type="button"
-                        onClick={() => handleSelectPuzzle(puzzle.id)}
-                        className={`flex min-h-[44px] flex-col items-center justify-center border px-1.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors ${
-                          active
-                            ? "border-cyan-400/60 bg-cyan-400/10 text-white"
-                            : "border-white/15 bg-[#09111e] text-white/50 hover:border-white/35 hover:text-white/80"
-                        }`}
-                      >
-                        <span className="flex items-center gap-1 whitespace-nowrap">
-                          <span
-                            className="h-1.5 w-1.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: puzzle.eraColor }}
-                          />
-                          {`0${index + 1} · ${puzzle.year}`}
-                        </span>
-                        <span
-                          className={`mt-0.5 text-[9px] tracking-[0.16em] ${
-                            solved ? "text-emerald-300" : "text-white/30"
-                          }`}
-                        >
-                          {solved ? "OK" : active ? "ACTIVE" : "LOCKED"}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowBriefing((previous) => !previous)}
-                  aria-expanded={showBriefing}
-                  className={`shrink-0 border px-2.5 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors ${
-                    showBriefing
-                      ? "border-cyan-400/60 bg-cyan-400/10 text-cyan-200"
-                      : "border-white/15 bg-[#09111e] text-white/50 hover:border-white/35 hover:text-white/80"
-                  }`}
-                >
-                  Briefing
-                </button>
-              </div>
+              {phase !== "victory" || inspectSolvedStations ? (
+                <>
+                  {/* Station Switcher Tab Bar + Briefing toggle */}
+                  <div className="flex items-stretch gap-1.5">
+                    <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5">
+                      {ESCAPE_CONFIG.puzzles.map((puzzle, index) => {
+                        const solved = solvedIds.includes(puzzle.id);
+                        const active = activePuzzleId === puzzle.id;
+                        return (
+                          <button
+                            key={puzzle.id}
+                            type="button"
+                            onClick={() => handleSelectPuzzle(puzzle.id)}
+                            className={`flex min-h-[44px] flex-col items-center justify-center border px-1.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] transition-colors ${
+                              active
+                                ? "border-cyan-400/60 bg-cyan-400/10 text-white"
+                                : "border-white/15 bg-[#09111e] text-white/50 hover:border-white/35 hover:text-white/80"
+                            }`}
+                          >
+                            <span className="flex items-center gap-1 whitespace-nowrap">
+                              <span
+                                className="h-1.5 w-1.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: puzzle.eraColor }}
+                              />
+                              {`0${index + 1} · ${puzzle.year}`}
+                            </span>
+                            <span
+                              className={`mt-0.5 text-[9px] tracking-[0.16em] ${
+                                solved ? "text-emerald-300" : "text-white/30"
+                              }`}
+                            >
+                              {solved ? "OK" : active ? "ACTIVE" : "LOCKED"}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowBriefing((previous) => !previous)}
+                      aria-expanded={showBriefing}
+                      className={`shrink-0 border px-2.5 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors ${
+                        showBriefing
+                          ? "border-cyan-400/60 bg-cyan-400/10 text-cyan-200"
+                          : "border-white/15 bg-[#09111e] text-white/50 hover:border-white/35 hover:text-white/80"
+                      }`}
+                    >
+                      Briefing
+                    </button>
+                  </div>
 
-              {showBriefing ? (
-                <div className="border border-white/15 bg-[#09111e] p-3">
-                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.3em] text-[var(--era-2006)]">
-                    Mission Briefing
-                  </span>
-                  <p className="mt-2 font-mono text-xs leading-relaxed text-white/60">
-                    {ESCAPE_CONFIG.missionStory}
-                  </p>
-                </div>
+                  {showBriefing ? (
+                    <div className="border border-white/15 bg-[#09111e] p-3">
+                      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.3em] text-[var(--era-2006)]">
+                        Mission Briefing
+                      </span>
+                      <p className="mt-2 font-mono text-xs leading-relaxed text-white/60">
+                        {ESCAPE_CONFIG.missionStory}
+                      </p>
+                    </div>
+                  ) : null}
+
+                  <PuzzleTerminalHUD
+                    key={activePuzzle.id}
+                    puzzle={activePuzzle}
+                    puzzleNumber={activePuzzleIndex + 1}
+                    totalPuzzles={ESCAPE_CONFIG.puzzles.length}
+                    isSolved={solvedIds.includes(activePuzzle.id)}
+                    attempts={attempts[activePuzzle.id] ?? 0}
+                    hintRevealed={Boolean(hintsRevealed[activePuzzle.id])}
+                    feedback={feedback}
+                    onSubmit={submitAnswer}
+                    onRevealHint={revealHint}
+                  />
+                </>
               ) : null}
-
-              <PuzzleTerminalHUD
-                key={activePuzzle.id}
-                puzzle={activePuzzle}
-                puzzleNumber={activePuzzleIndex + 1}
-                totalPuzzles={ESCAPE_CONFIG.puzzles.length}
-                isSolved={solvedIds.includes(activePuzzle.id)}
-                attempts={attempts[activePuzzle.id] ?? 0}
-                hintRevealed={Boolean(hintsRevealed[activePuzzle.id])}
-                feedback={feedback}
-                onSubmit={submitAnswer}
-                onRevealHint={revealHint}
-              />
             </>
           ) : (
             <>

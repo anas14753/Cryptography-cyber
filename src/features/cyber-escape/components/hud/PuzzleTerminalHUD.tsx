@@ -6,6 +6,7 @@ import type { EscapePuzzleConfig, PuzzleId } from "../../config/escapeConfig";
 import type { EscapeFeedback } from "../../hooks/useEscapeGame";
 import Base64Scratchpad from "../tools/Base64Scratchpad";
 import CaesarShiftWheel from "../tools/CaesarShiftWheel";
+import Sha256HashLab from "../tools/Sha256HashLab";
 
 interface PuzzleTerminalHUDProps {
   puzzle: EscapePuzzleConfig;
@@ -109,9 +110,11 @@ export default function PuzzleTerminalHUD({
         ) : puzzle.toolType === "caesar" ? (
           <CaesarShiftWheel samplePayload={puzzle.artifactPayload} />
         ) : (
-          <div className="border border-dashed border-white/15 bg-[#09111e] px-3 py-2 font-mono text-[11px] text-white/40">
-            Interactive SHA-256 Hash Lab coming in Step 9
-          </div>
+          <Sha256HashLab
+            targetDigest={puzzle.artifactPayload}
+            candidates={puzzle.candidates ?? []}
+            onUseMatch={(value) => setInputValue(value)}
+          />
         )}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-2">

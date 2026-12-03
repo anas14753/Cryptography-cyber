@@ -10,6 +10,7 @@ export interface CharacterRigHandle {
   group: THREE.Group;
   updateAnimation: (isMoving: boolean, speed: number, delta: number) => void;
   dispose?: () => void;
+  triggerCelebrate?: () => void;
 }
 
 export type CharacterFactory = () => CharacterRigHandle;
@@ -131,6 +132,11 @@ export function createDefaultExplorerRig(): CharacterRigHandle {
   body.add(head, visor);
 
   let walkPhase = 0;
+  let celebrateTimer = 0;
+
+  const triggerCelebrate = () => {
+    celebrateTimer = 0.9;
+  };
 
   const updateAnimation = (isMoving: boolean, speed: number, delta: number) => {
     const blend = Math.min(1, delta * 12);
@@ -152,7 +158,16 @@ export function createDefaultExplorerRig(): CharacterRigHandle {
       body.position.y = THREE.MathUtils.lerp(body.position.y, 0, blend);
       beacon.scale.setScalar(THREE.MathUtils.lerp(beacon.scale.x, 1, blend));
     }
+
+    if (celebrateTimer > 0) {
+      celebrateTimer = Math.max(0, celebrateTimer - delta);
+      if (!isMoving) {
+        body.position.y = Math.sin((celebrateTimer / 0.9) * Math.PI) * 0.28;
+        leftArm.rotation.x = -2.2;
+        rightArm.rotation.x = -2.2;
+      }
+    }
   };
 
-  return { group, updateAnimation };
+  return { group, updateAnimation, triggerCelebrate };
 }

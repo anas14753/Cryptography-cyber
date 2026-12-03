@@ -243,6 +243,43 @@ export function useEscapeGame() {
           body: JSON.stringify({ puzzleId: id, answer: trimmed }),
         });
 
+        if (response.status === 429) {
+          let waitSeconds = 0;
+
+          try {
+            const payload = (await response.json()) as {
+              retryAfterSeconds?: unknown;
+            };
+            if (
+              payload &&
+              typeof payload.retryAfterSeconds === "number" &&
+              Number.isFinite(payload.retryAfterSeconds)
+            ) {
+              waitSeconds = Math.max(0, Math.ceil(payload.retryAfterSeconds));
+            }
+          } catch {
+            // Missing or non-JSON body; fall back to the Retry-After header.
+          }
+
+          if (waitSeconds === 0) {
+            const header = response.headers.get("Retry-After");
+            const parsed = header ? Number.parseInt(header, 10) : Number.NaN;
+            if (Number.isFinite(parsed) && parsed > 0) {
+              waitSeconds = parsed;
+            }
+          }
+
+          setFeedback({
+            status: "error",
+            message:
+              waitSeconds > 0
+                ? `Too many verification attempts — wait ${waitSeconds}s before trying again.`
+                : "Too many verification attempts — please wait a moment before trying again.",
+            puzzleId: id,
+          });
+          return;
+        }
+
         if (!response.ok) {
           setFeedback({
             status: "error",
