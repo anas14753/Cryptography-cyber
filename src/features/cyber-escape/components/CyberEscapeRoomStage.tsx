@@ -35,7 +35,7 @@ const MuseumCipherRoom3D = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-[290px] w-full items-center justify-center bg-[#05080f] font-mono text-xs uppercase tracking-[0.25em] text-white/50 sm:h-[380px] lg:h-[520px]">
+      <div className="flex h-[340px] sm:h-[420px] md:h-[460px] lg:h-[calc(100dvh-260px)] lg:min-h-[480px] lg:max-h-[820px] w-full items-center justify-center bg-[#05080f] font-mono text-xs uppercase tracking-[0.25em] text-white/50">
         Initializing 3D Vault Room...
       </div>
     ),
@@ -48,6 +48,40 @@ export interface CyberEscapeRoomStageProps {
   createCharacter?: CharacterFactory;
   onExitRoom?: () => void;
 }
+
+const CAMERA_MODES = [
+  { id: "follow", short: "Follow", full: "Follow" },
+  { id: "overview", short: "Room", full: "Overview" },
+  { id: "focus", short: "Focus", full: "Focus Node" },
+] as const;
+
+const DPadButton = ({
+  symbol,
+  label,
+  x,
+  z,
+  setMoveDir,
+}: {
+  symbol: string;
+  label: string;
+  x: number;
+  z: number;
+  setMoveDir: (x: number, z: number) => void;
+}) => (
+  <button
+    type="button"
+    aria-label={label}
+    onPointerDown={() => setMoveDir(x, z)}
+    onPointerUp={() => setMoveDir(0, 0)}
+    onPointerLeave={() => setMoveDir(0, 0)}
+    onPointerCancel={() => setMoveDir(0, 0)}
+    className="flex h-11 w-11 lg:h-10 lg:w-10 touch-none select-none items-center justify-center border border-white/20 bg-[#05080f]/80 font-mono text-base text-white/80 backdrop-blur active:border-cyan-400 active:bg-cyan-400/20 transition-colors"
+    style={{ WebkitTouchCallout: "none" }}
+    onContextMenu={(e) => e.preventDefault()}
+  >
+    {symbol}
+  </button>
+);
 
 export default function CyberEscapeRoomStage({
   appName = DEFAULT_APP_NAME,
@@ -222,8 +256,53 @@ export default function CyberEscapeRoomStage({
                 ? "Signal Lost"
                 : "Mission Active";
 
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const nativeFullscreenActiveRef = useRef(false);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      const active = Boolean(document.fullscreenElement);
+      if (active) {
+        nativeFullscreenActiveRef.current = true;
+        setIsFullscreen(true);
+      } else if (nativeFullscreenActiveRef.current) {
+        nativeFullscreenActiveRef.current = false;
+        setIsFullscreen(false);
+      }
+    };
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  }, []);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsFullscreen(false);
+      }
+    };
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [isFullscreen]);
+
+  const handleToggleFullscreen = () => {
+    playToneClick(isMuted);
+    const next = !isFullscreen;
+    setIsFullscreen(next);
+    if (next) {
+      if (document.fullscreenEnabled && stageRef.current?.requestFullscreen) {
+        void stageRef.current.requestFullscreen().catch(() => {});
+      }
+    } else {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        void document.exitFullscreen().catch(() => {});
+      }
+    }
+  };
+
   return (
-    <div className="flex flex-col gap-4 md:gap-6">
+    <div ref={stageRef} className={isFullscreen ? "fixed inset-0 z-50 flex flex-col gap-3 overflow-y-auto bg-[var(--md-sys-color-background)] p-3 sm:p-4 lg:p-5" : "flex flex-col gap-3 sm:gap-4"}>
       {/* Mission status strip */}
       <section
         aria-label={`${appName} escape mission status`}
@@ -292,42 +371,44 @@ export default function CyberEscapeRoomStage({
       </section>
 
       {/* Main split-screen: stacked on mobile/portrait iPad, side-by-side on PC */}
-      <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-[1.35fr_1fr] lg:items-start">
+      <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-[1.5fr_1fr] xl:grid-cols-[1.6fr_1fr] lg:items-start">
         {/* 3D Museum Room Stage — intentionally free of Material Design 3 chrome */}
-        <section className="flex flex-col overflow-hidden border border-[var(--md-sys-color-outline-variant)] bg-[#05080f] shadow-[0_0_60px_-25px_rgba(56,189,248,0.5)] lg:sticky lg:top-20">
+        <section className={isFullscreen ? "flex flex-col overflow-hidden border border-[var(--md-sys-color-outline-variant)] bg-[#05080f] shadow-[0_0_60px_-25px_rgba(56,189,248,0.5)] lg:sticky lg:top-0" : "flex flex-col overflow-hidden border border-[var(--md-sys-color-outline-variant)] bg-[#05080f] shadow-[0_0_60px_-25px_rgba(56,189,248,0.5)] lg:sticky lg:top-20"}>
           {/* Top Bar */}
           <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-[#05080f]/90 px-3 py-2 sm:px-4 sm:py-2.5">
             <span className="whitespace-nowrap font-mono text-[10px] font-semibold uppercase tracking-[0.28em] text-white/50">
-              <span className="sm:hidden">Wing 04 · 3D Room</span>
+              <span className="sm:hidden">3D Room</span>
               <span className="hidden sm:inline">Wing 04 · 3D Vault Room</span>
             </span>
             <div className="flex items-center gap-1">
-              {(
-                [
-                  { id: "follow", short: "Follow", full: "Follow" },
-                  { id: "overview", short: "Room", full: "Overview" },
-                  { id: "focus", short: "Focus", full: "Focus Node" },
-                ] as const
-              ).map((mode) => (
+              {CAMERA_MODES.map((mode) => (
                 <button
                   key={mode.id}
                   type="button"
                   onClick={() => handleSetCameraMode(mode.id)}
-                  className={`h-8 whitespace-nowrap border px-2 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors sm:px-2.5 ${
-                    cameraMode === mode.id
-                      ? "border-cyan-400/60 bg-cyan-400/15 text-white"
-                      : "border-white/10 text-white/45 hover:text-white/80"
-                  }`}
+                  className={`h-8 whitespace-nowrap border px-1.5 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors sm:px-2.5 ${cameraMode === mode.id ? "border-cyan-400/60 bg-cyan-400/15 text-white" : "border-white/10 text-white/45 hover:text-white/80"}`}
                 >
                   <span className="sm:hidden">{mode.short}</span>
                   <span className="hidden sm:inline">{mode.full}</span>
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={handleToggleFullscreen}
+                aria-pressed={isFullscreen}
+                aria-label="Toggle fullscreen mode"
+                className={`inline-flex h-8 whitespace-nowrap touch-none select-none items-center justify-center border px-1.5 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors sm:px-2.5 ${isFullscreen ? "border-cyan-400/60 bg-cyan-400/15 text-white" : "border-white/10 text-white/45 hover:text-white/80"}`}
+                style={{ WebkitTouchCallout: "none" }}
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                <span className="sm:hidden">{isFullscreen ? "Exit" : "Full"}</span>
+                <span className="hidden sm:inline">{isFullscreen ? "Exit Full" : "Fullscreen"}</span>
+              </button>
             </div>
           </div>
 
           {/* 3D Canvas Container + Walkable Touch D-Pad + Proximity Interact */}
-          <div className="relative h-[290px] w-full overflow-hidden sm:h-[380px] lg:h-[520px]">
+          <div className={isFullscreen ? "relative h-[340px] sm:h-[420px] md:h-[460px] lg:h-[calc(100dvh-204px)] lg:min-h-[480px] lg:max-h-[820px] w-full overflow-hidden" : "relative h-[340px] sm:h-[420px] md:h-[460px] lg:h-[calc(100dvh-260px)] lg:min-h-[480px] lg:max-h-[820px] w-full overflow-hidden"}>
             <MuseumCipherRoom3D
               activePuzzleId={activePuzzleId}
               solvedIds={solvedIds}
@@ -348,52 +429,20 @@ export default function CyberEscapeRoomStage({
               className="absolute bottom-3 left-3 z-10 grid grid-cols-3 gap-1 select-none"
               aria-label="Character movement controls"
             >
-              <span />
-              <button
-                type="button"
-                aria-label="Walk forward"
-                onPointerDown={() => setMoveDir(0, -1)}
-                onPointerUp={() => setMoveDir(0, 0)}
-                onPointerLeave={() => setMoveDir(0, 0)}
-                onPointerCancel={() => setMoveDir(0, 0)}
-                className="flex h-8 w-8 touch-none items-center justify-center border border-white/20 bg-[#05080f]/80 font-mono text-xs text-white/80 backdrop-blur active:border-cyan-400 active:bg-cyan-400/20"
-              >
-                &#9650;
-              </button>
-              <span />
-              <button
-                type="button"
-                aria-label="Walk left"
-                onPointerDown={() => setMoveDir(-1, 0)}
-                onPointerUp={() => setMoveDir(0, 0)}
-                onPointerLeave={() => setMoveDir(0, 0)}
-                onPointerCancel={() => setMoveDir(0, 0)}
-                className="flex h-8 w-8 touch-none items-center justify-center border border-white/20 bg-[#05080f]/80 font-mono text-xs text-white/80 backdrop-blur active:border-cyan-400 active:bg-cyan-400/20"
-              >
-                &#9664;
-              </button>
-              <button
-                type="button"
-                aria-label="Walk backward"
-                onPointerDown={() => setMoveDir(0, 1)}
-                onPointerUp={() => setMoveDir(0, 0)}
-                onPointerLeave={() => setMoveDir(0, 0)}
-                onPointerCancel={() => setMoveDir(0, 0)}
-                className="flex h-8 w-8 touch-none items-center justify-center border border-white/20 bg-[#05080f]/80 font-mono text-xs text-white/80 backdrop-blur active:border-cyan-400 active:bg-cyan-400/20"
-              >
-                &#9660;
-              </button>
-              <button
-                type="button"
-                aria-label="Walk right"
-                onPointerDown={() => setMoveDir(1, 0)}
-                onPointerUp={() => setMoveDir(0, 0)}
-                onPointerLeave={() => setMoveDir(0, 0)}
-                onPointerCancel={() => setMoveDir(0, 0)}
-                className="flex h-8 w-8 touch-none items-center justify-center border border-white/20 bg-[#05080f]/80 font-mono text-xs text-white/80 backdrop-blur active:border-cyan-400 active:bg-cyan-400/20"
-              >
-                &#9654;
-              </button>
+              {[
+                { cell: null, symbol: null, label: null },
+                { cell: "fwd", symbol: "\u25B2", label: "Walk forward", x: 0, z: -1 },
+                { cell: null, symbol: null, label: null },
+                { cell: "left", symbol: "\u25C0", label: "Walk left", x: -1, z: 0 },
+                { cell: "back", symbol: "\u25BC", label: "Walk backward", x: 0, z: 1 },
+                { cell: "right", symbol: "\u25B6", label: "Walk right", x: 1, z: 0 },
+              ].map((item, i) =>
+                item.cell ? (
+                  <DPadButton key={i} symbol={item.symbol} label={item.label} x={item.x} z={item.z} setMoveDir={setMoveDir} />
+                ) : (
+                  <span key={i} />
+                )
+              )}
             </div>
 
             {/* Proximity Prompt when standing near a 3D station */}
@@ -402,7 +451,7 @@ export default function CyberEscapeRoomStage({
                 <button
                   type="button"
                   onClick={() => handleSelectPuzzle(nearbyPuzzle.id)}
-                  className="border border-cyan-400/70 bg-[#05080f]/90 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-cyan-200 backdrop-blur transition-colors hover:bg-cyan-400/20"
+                  className="border border-cyan-400/70 bg-[#05080f]/90 min-h-[44px] min-w-[132px] px-3.5 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-cyan-200 backdrop-blur transition-colors hover:bg-cyan-400/20 flex items-center justify-center"
                 >
                   [E] Open {nearbyPuzzle.year} Node
                 </button>
@@ -436,7 +485,7 @@ export default function CyberEscapeRoomStage({
         </section>
 
         {/* Right column: mission / station switcher / terminal */}
-        <aside className="flex min-w-0 flex-col gap-4">
+        <aside className={`flex min-w-0 flex-col gap-3 sm:gap-4 ${isFullscreen ? "lg:max-h-[calc(100dvh-105px)] lg:overflow-y-auto lg:pr-1" : "lg:max-h-[calc(100dvh-145px)] lg:overflow-y-auto lg:pr-1"}`}>
           {showConsole ? (
             <>
               {phase === "victory" ? (

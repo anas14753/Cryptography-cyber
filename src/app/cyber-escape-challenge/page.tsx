@@ -3,7 +3,7 @@ import CyberEscapeRoomStage from "@/features/cyber-escape/components/CyberEscape
 export default function CyberEscapeChallengePage() {
   return (
     <div className="museum-grid-bg flex flex-1 flex-col">
-      <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-3 sm:px-6 sm:py-5 lg:px-8 lg:py-5">
+      <main className="w-full px-2.5 py-2.5 sm:px-4 sm:py-3 lg:px-6 lg:py-4">
         <CyberEscapeRoomStage />
       </main>
     </div>
