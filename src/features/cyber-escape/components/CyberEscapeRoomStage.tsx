@@ -127,6 +127,27 @@ export default function CyberEscapeRoomStage({
     queueMicrotask(() => setIsMuted(readMutedPreference()));
   }, []);
 
+  const [squadPlayerName, setSquadPlayerName] = useState<string | null>(null);
+  const [isAtariEmbedded, setIsAtariEmbedded] = useState(false);
+  const solvedCountRef = useRef(solvedIds.length);
+  const totalAttemptsRef = useRef(0);
+  useEffect(() => {
+    solvedCountRef.current = solvedIds.length;
+  }, [solvedIds.length]);
+  useEffect(() => {
+    totalAttemptsRef.current = attempts[1] + attempts[2] + attempts[3];
+  }, [attempts]);
+  useEffect(() => {
+    const api = window.ChronosAtari;
+    if (!api) return;
+    queueMicrotask(() => setIsAtariEmbedded(api.isEmbedded()));
+    const unsubscribe = api.onSquadUpdate((squad) => {
+      const nextName = squad.connected && squad.localPlayer?.name ? squad.localPlayer.name : null;
+      queueMicrotask(() => setSquadPlayerName(nextName));
+    });
+    return unsubscribe;
+  }, []);
+
   const prevPhaseRef = useRef(phase);
   const prevFeedbackStatusRef = useRef(feedback.status);
   const appendAuditLog = useCallback(
@@ -163,6 +184,17 @@ export default function CyberEscapeRoomStage({
           appendAuditLog(nodeTag, "VERIFY_REQUEST · Checking digest", "info");
         } else if (currentStatus === "correct") {
           appendAuditLog(nodeTag, "CHECK_200_OK · Lock released", "success");
+          const solvedTotal = Math.max(1, solvedCountRef.current);
+          const milestoneScore = Math.max(
+            500,
+            solvedTotal * 1000 - Math.max(0, totalAttemptsRef.current - solvedTotal) * 50,
+          );
+          window.ChronosAtari?.submitScore(milestoneScore);
+          window.ChronosAtari?.emitEvent("node_unlocked", {
+            puzzleId: currentPuzzleId,
+            solvedCount: solvedTotal,
+            score: milestoneScore,
+          });
         } else if (currentStatus === "wrong") {
           appendAuditLog(nodeTag, "ACCESS_DENIED · Invalid token", "warn");
         } else if (currentStatus === "error") {
@@ -175,6 +207,18 @@ export default function CyberEscapeRoomStage({
       }
       if (becameVictory) {
         appendAuditLog("VAULT_2046", "ARCHIVE_OPEN · All 3 locks released", "success");
+        const totalTries = totalAttemptsRef.current;
+        const wrongAttempts = Math.max(0, totalTries - 3);
+        const finalScore = Math.max(
+          1000,
+          3000 + Math.max(0, 300 - elapsedRef.current) * 5 - wrongAttempts * 100,
+        );
+        window.ChronosAtari?.submitScore(finalScore);
+        window.ChronosAtari?.emitEvent("victory", {
+          score: finalScore,
+          elapsedSeconds: elapsedRef.current,
+          attempts: totalTries,
+        });
       }
     });
   }, [phase, feedback.status, feedback.puzzleId, appendAuditLog]);
@@ -335,6 +379,12 @@ export default function CyberEscapeRoomStage({
                 {formatElapsed(elapsedSeconds)}
               </span>
             </div>
+            {squadPlayerName ? (
+              <div className="flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-400/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.16em] text-cyan-200">
+                <span className="text-white/60">Squad:</span>
+                <span className="font-bold">{squadPlayerName}</span>
+              </div>
+            ) : null}
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
@@ -358,13 +408,13 @@ export default function CyberEscapeRoomStage({
               </M3Button>
             ) : null}
             <M3Button
-              href={onExitRoom ? undefined : backHref}
-              onClick={onExitRoom}
+              href={onExitRoom || isAtariEmbedded ? undefined : backHref}
+              onClick={isAtariEmbedded && !onExitRoom ? () => window.ChronosAtari?.exitArcade() : onExitRoom}
               variant="outlined"
               size="md"
               className="shrink-0 whitespace-nowrap"
             >
-              &larr; Museum Hub
+              {isAtariEmbedded && !onExitRoom ? "← Exit Arcade" : "← Museum Hub"}
             </M3Button>
           </div>
         </div>

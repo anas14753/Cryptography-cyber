@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 import MuseumHeader from "@/components/layout/MuseumHeader";
 import MuseumFooter from "@/components/layout/MuseumFooter";
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
+        <Script src="/chronos-bridge.js" strategy="beforeInteractive" />
         <MuseumHeader />
         <div className="flex-1">{children}</div>
         <MuseumFooter />

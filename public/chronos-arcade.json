@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "slot": 1,
+  "slug": "cyber-escape-vault",
+  "title": {
+    "fr": "ChronoMuseum 2006–2046 : Cyber Escape",
+    "en": "ChronoMuseum 2006–2046: Cyber Escape",
+    "ar": "متحف كرونوس 2006–2046: هروب السايبر"
+  },
+  "subtitle": {
+    "fr": "Salle 3D cryptographique — 3 verrous temporels Base64, César & SHA-256",
+    "en": "3D Cryptography Escape Room — 3 temporal vault locks: Base64, Caesar & SHA-256",
+    "ar": "غرفة هروب ثلاثية الأبعاد للتشفير — 3 أقفال زمنية: Base64 وقيصر وSHA-256"
+  },
+  "sponsor": "AMAN Technologies / SupNum",
+  "accentColor": "#00E5FF",
+  "controlsHint": "WASD / D-Pad + E + Labs (1/2/3)",
+  "entryPath": "/cyber-escape-challenge",
+  "viewport": {
+    "recommendedRatio": "16:10",
+    "minWidth": 360
+  },
+  "license": "MIT"
+}
